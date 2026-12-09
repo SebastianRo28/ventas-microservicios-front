@@ -12,13 +12,14 @@ const MODULOS_NOMBRE: Record<string, string> = {
   selector: 'app-consola-planes',
   template: `
     <div class="cx-cab">
-      <div><span class="cx-ruta">Consola › Planes y precios</span><h1>Planes y precios</h1><p class="nx-muted nx-mt-0">Precios en soles, sin IGV · un cambio aplica a altas y renovaciones; los precios pactados no cambian</p></div>
+      <div><span class="cx-ruta">Consola › Planes y precios</span><h1>Planes y precios</h1><p class="nx-muted nx-mt-0">Precios en soles, sin IGV, de los primeros 100 colaboradores (luego bajan por tramos) · un cambio aplica a altas y renovaciones; los precios pactados no cambian</p></div>
       <button *ngIf="c.esAdmin" type="button" class="nx-btn nx-btn--primary" (click)="nuevo()"><app-icon name="plus" [size]="16"></app-icon>Nuevo plan</button>
     </div>
     <div class="cx-planes">
       <article *ngFor="let p of planes" class="nx-card nx-pad cx-plan">
         <div class="cx-tabla__cab"><h2 class="nx-mt-0">{{ p.nombre }}</h2><span class="nx-badge">{{ p.tenants }} tenants</span></div>
         <b class="cx-plan__precio">{{ soles(p.precioPorColaborador) }}</b><small class="nx-muted">por colaborador / mes · sin IGV</small>
+        <div class="nx-fieldrow"><span>Mínimo mensual</span><span>{{ soles(p.minimoMensual || 0) }}</span></div>
         <div class="nx-fieldrow"><span>Empresas</span><span>{{ p.limiteEmpresas }}</span></div>
         <div class="nx-fieldrow"><span>Almacenamiento</span><span>{{ p.limiteAlmacenamientoGb }} GB</span></div>
         <div class="nx-fieldrow"><span>Administradores</span><span>{{ p.limiteAdmins }}</span></div>
@@ -52,6 +53,7 @@ const MODULOS_NOMBRE: Record<string, string> = {
         <label class="nx-field">Código<input class="nx-input" [(ngModel)]="f.codigo" [disabled]="!f.esNuevo" maxlength="20"></label>
         <label class="nx-field">Nombre<input class="nx-input" [(ngModel)]="f.nombre" maxlength="60"></label>
         <label class="nx-field">Precio por colaborador (S/)<input class="nx-input" type="number" min="0.01" step="0.1" [(ngModel)]="f.precioPorColaborador"></label>
+        <label class="nx-field">Mínimo mensual (S/)<input class="nx-input" type="number" min="0" step="1" [(ngModel)]="f.minimoMensual"></label>
         <label class="nx-field">Empresas<input class="nx-input" type="number" min="0" [(ngModel)]="f.limiteEmpresas"></label>
         <label class="nx-field">Almacenamiento (GB)<input class="nx-input" type="number" min="0" [(ngModel)]="f.limiteAlmacenamientoGb"></label>
         <label class="nx-field">Administradores<input class="nx-input" type="number" min="0" [(ngModel)]="f.limiteAdmins"></label>
@@ -75,7 +77,7 @@ export class ConsolaPlanesComponent {
   precioEdit: string | null = null;
   precioNuevo = 0;
   error = '';
-  f: { esNuevo: boolean; codigo: string; nombre: string; precioPorColaborador: number; limiteEmpresas: number; limiteAlmacenamientoGb: number; limiteAdmins: number;
+  f: { esNuevo: boolean; codigo: string; nombre: string; precioPorColaborador: number; minimoMensual: number; limiteEmpresas: number; limiteAlmacenamientoGb: number; limiteAdmins: number;
     limiteApiPorMinuto: number; funciones: string; incluidos: Set<string> } | null = null;
 
   constructor(public c: ConsolaService, private ui: UiStateService) { this.cargar(); }
@@ -87,7 +89,7 @@ export class ConsolaPlanesComponent {
   private desde(p: PlanConsola | null, esNuevo: boolean): void {
     this.error = '';
     this.f = {
-      esNuevo, codigo: esNuevo ? (p ? p.codigo + '_2' : '') : p!.codigo, nombre: esNuevo && p ? p.nombre + ' (copia)' : p?.nombre ?? '', precioPorColaborador: p?.precioPorColaborador ?? 10,
+      esNuevo, codigo: esNuevo ? (p ? p.codigo + '_2' : '') : p!.codigo, nombre: esNuevo && p ? p.nombre + ' (copia)' : p?.nombre ?? '', precioPorColaborador: p?.precioPorColaborador ?? 10, minimoMensual: p?.minimoMensual ?? 0,
       limiteEmpresas: p?.limiteEmpresas ?? 1, limiteAlmacenamientoGb: p?.limiteAlmacenamientoGb ?? 5, limiteAdmins: p?.limiteAdmins ?? 3, limiteApiPorMinuto: p?.limiteApiPorMinuto ?? 0,
       funciones: (p?.funciones ?? []).join(', '), incluidos: new Set(p?.modulos.filter((m) => m.incluido).map((m) => m.codigo) ?? []),
     };
@@ -98,7 +100,7 @@ export class ConsolaPlanesComponent {
 
   guardar(): void {
     const f = this.f!;
-    const cuerpo = { codigo: f.codigo, nombre: f.nombre, precioPorColaborador: +f.precioPorColaborador, limiteEmpresas: +f.limiteEmpresas, limiteAlmacenamientoGb: +f.limiteAlmacenamientoGb,
+    const cuerpo = { codigo: f.codigo, nombre: f.nombre, precioPorColaborador: +f.precioPorColaborador, minimoMensual: +f.minimoMensual || 0, limiteEmpresas: +f.limiteEmpresas, limiteAlmacenamientoGb: +f.limiteAlmacenamientoGb,
       limiteAdmins: +f.limiteAdmins, limiteApiPorMinuto: +f.limiteApiPorMinuto, modulosIncluidos: [...f.incluidos], funciones: f.funciones.split(',').map((x) => x.trim()).filter(Boolean) };
     (f.esNuevo ? this.c.post('plans', cuerpo) : this.c.put(`plans/${f.codigo}`, cuerpo)).subscribe({
       next: () => { this.ui.toast(f.esNuevo ? 'Plan creado' : 'Plan actualizado'); this.f = null; this.cargar(); },

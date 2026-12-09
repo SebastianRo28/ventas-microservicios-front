@@ -8,6 +8,7 @@ import { CuentaSuspendidaComponent } from './features/login/cuenta-suspendida.co
 import { NuevaPasswordComponent, OlvideComponent } from './features/login/recuperacion.component';
 import { DobleFactorComponent } from './features/login/doble-factor.component';
 import { BandejaDevComponent } from './features/login/bandeja-dev.component';
+import { esSitio } from './sitio/sitio.service';
 import { environment } from '../environments/environment';
 
 /**
@@ -15,6 +16,8 @@ import { environment } from '../environments/environment';
  * section being opened. Screens and their routes are registered in each section module.
  */
 const routes: Routes = [
+  // Commercial site: only on www.{domain} (and the bare domain in production); everywhere else these routes do not match.
+  { path: '', canMatch: [() => esSitio()], loadChildren: () => import('./sitio/sitio.module').then((m) => m.SitioModule) },
   { path: 'login', component: LoginComponent, title: 'Iniciar sesión · Nexo RH' },
   // Link of the account selector of app.{domain}: one-time code that opens the session in this company.
   { path: 'acceso', component: LoginComponent, title: 'Ingresando · Nexo RH' },

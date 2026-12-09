@@ -19,7 +19,7 @@ function emptyForm() {
     nombre: '', apellido: '', segundoApellido: '', tipoDoc: 'DNI', documento: '', nacionalidad: 'Perú',
     sexo: '', estadoCivil: '', nacimiento: '', telOficina: '', telefono: '', email: '', crearUsuario: true,
     emailPersonal: '', direccion: '', departamento: 'Lima', provincia: 'Lima', distrito: '', educacion: '', centro: '',
-    planSalud: 'EsSalud', regimen: 'AFP', afp: 'Habitat', cuspp: '', comision: 'Flujo',
+    planSalud: 'EsSalud', regimen: 'AFP', afp: 'Habitat', cuspp: '', comision: 'Flujo', hijos: 0,
     banco: 'BCP', tipoCuenta: 'Ahorros', cuenta: '', formaPago: 'Transferencia',
     cargo: '', supervisor: '', division: 'Departamento de Administración', area: 'Finanzas', subArea: 'Tesorería',
     ingreso: '', contrato: 'Indefinido', termino: '', jornada: 'Mensual · 43.0 hrs (L, M, M, J, V)', sueldo: '',
@@ -121,7 +121,7 @@ export class CrearColaboradorComponent {
       detalle: {
         tipoDocumento: f.tipoDoc, emailCorporativo: f.email, telefono: f.telefono, anexo: f.telOficina.trim() || undefined, nacimiento: f.nacimiento,
         direccion: [f.direccion, f.distrito, f.provincia, f.departamento].filter((x, i, a) => x && a.indexOf(x) === i).join(', '), planSalud: f.planSalud,
-        pension: f.regimen === 'AFP' ? `AFP ${f.afp} · comisión ${f.comision}` : 'ONP', cuspp: f.cuspp,
+        pension: f.regimen === 'AFP' ? `AFP ${f.afp} · comisión ${f.comision}` : 'ONP', cuspp: f.cuspp, hijosAsignacionFamiliar: Math.max(0, Math.min(20, Math.floor(+f.hijos || 0))),
         banco: f.cuenta ? `${f.banco} · Cuenta de ${f.tipoCuenta.toLowerCase()} ****${f.cuenta.slice(-4)}` : f.banco,
         formaPago: f.formaPago, supervisor: f.supervisor, sueldoBase: sueldo, contrato: f.contrato,
         jornada: f.jornada.replace(' · ', ' '), sindicalizado: 'No',

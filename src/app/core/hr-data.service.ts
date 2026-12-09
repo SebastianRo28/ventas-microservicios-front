@@ -63,6 +63,8 @@ export class HrDataService {
   }
 
   colaboradores(): Observable<Colaborador[]> { return this.colaboradores$.asObservable(); }
+  /** After a termination (cese) the person is no longer current: drop them from the in-memory list. */
+  quitarColaborador(id: number): void { this.colaboradores$.next(this.colaboradores$.value.filter((c) => c.id !== id)); }
 
   colaborador(id: number): Observable<Colaborador | undefined> {
     return this.colaboradores$.pipe(map((list) => list.find((c) => c.id === id)));

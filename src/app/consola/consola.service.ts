@@ -15,6 +15,8 @@ export interface Dashboard {
   planes: { plan: string; nombre: string; tenants: number }[];
   trialsPorVencer: { tenantId: string; nombre: string; slug: string; plan: string; colaboradores: number; trialHasta: string; dias: number; ejecutivo: string | null }[];
   solicitudes: { id: number; tenantId: string; tenant: string; modulo: string; moduloNombre: string; usuario: string; mensaje: string | null; creadaEn: string; estado: string }[];
+  /** "Agenda una demo" requests from the commercial site, not yet handled. */
+  demos?: { id: number; nombre: string; empresa: string; correo: string; celular: string | null; cargo: string | null; colaboradores: string | null; mensaje: string | null; creadaEn: string; estado: string }[];
   morosidad: number; tenantsMorososVencidos: number;
 }
 export interface TenantFila {
@@ -55,6 +57,8 @@ export interface Trabajo { id: string; estado: 'running' | 'succeeded' | 'failed
 export interface PlanConsola {
   codigo: string; nombre: string; precioPorColaborador: number; limiteEmpresas: number; limiteAlmacenamientoGb: number; limiteAdmins: number; limiteApiPorMinuto: number;
   funciones: string[]; modulos: { codigo: string; nombre: string; incluido: boolean; precioAdicional: number }[]; tenants: number;
+  /** Minimum monthly fee of the plan (small companies). */
+  minimoMensual?: number;
 }
 export interface CatalogoConsola { clave: string; nombre: string; columnas: string; version: string | null; registros: number; publicadaEn: string | null; vigenteDesde: string | null; versiones: number; estado: string; }
 export interface Anuncio { id: number; titulo: string; cuerpo: string; tipo: string; planes: string[]; modulos: string[]; desde: string | null; hasta: string | null; canal: string; estado: string; alcance: number; }

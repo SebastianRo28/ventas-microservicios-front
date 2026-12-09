@@ -7,9 +7,10 @@ import { ContextoService } from '../../core/contexto.service';
 import { soles } from '../../core/format';
 import { MARCAS, PagosCuenta, PagosService } from '../../core/pagos.service';
 import { UiStateService } from '../../core/ui-state.service';
+import { Tramo, mensual } from '../../core/tarifas';
 import { ExportacionService } from '../login/cuenta-suspendida.component';
 
-interface PlanInfo { codigo: string; nombre: string; precio: number; limiteEmpresas: number; limiteAlmacenamientoGb: number; limiteAdmins: number; limiteApiPorMinuto: number; }
+interface PlanInfo { codigo: string; nombre: string; precio: number; limiteEmpresas: number; limiteAlmacenamientoGb: number; limiteAdmins: number; limiteApiPorMinuto: number; minimo: number; }
 interface ModuloCuenta { codigo: string; nombre: string; descripcion: string; beneficios: string[]; precio: number; estado: 'Incluido' | 'Contratado' | 'Disponible'; solicitudPendiente: boolean; }
 interface Factura {
   numero: string; periodo: string; emitida: string; vence: string; colaboradores: number; subtotal: number; igv: number; total: number; estado: string; sunatEstado: string;
@@ -19,8 +20,14 @@ interface DatosFacturacion { razonSocial: string; ruc: string; direccionFiscal: 
 interface UsoLimite { clave: string; nombre: string; usado: number; maximo: number; unidad: string; pct: number; estado: 'ok' | 'aviso' | 'bloqueado'; }
 interface EstadoCuenta {
   plan: PlanInfo; estado: string; trialHasta: string | null; modulos: ModuloCuenta[]; colaboradores: number;
-  estimado: { precioPorColaborador: number; subtotal: number; igv: number; total: number };
+  estimado: { precioPorColaborador: number; subtotal: number; igv: number; total: number; minimo: number; pactada: boolean };
   facturas: Factura[]; facturacion: DatosFacturacion; limites: UsoLimite[]; planes: PlanInfo[];
+  /** In trial (or suspended because it ended): the "Contrata Nexo RH" section is shown. */
+  contratable: boolean; formaPago: 'Tarjeta' | 'Transferencia' | null;
+  transferencia: { banco: string; titular: string | null; ruc: string | null; cuenta: string; cci: string | null } | null;
+  precios: { codigo: string; nombre: string; descripcion: string; precio: number; minimo: number }[];
+  /** Volume tiers applied to the plan and module prices. */
+  tramos: Tramo[];
 }
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -45,12 +52,85 @@ const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', '
         <div class="nx-card nx-stat"><span>Saldo pendiente</span><b class="nx-stat__text">{{ fmt(pendiente) }}</b></div>
       </div>
 
+      <!-- Contract at the end of (or during) the free trial: plan, modules and payment method. -->
+      <section *ngIf="c.contratable" class="nx-card nx-pad nx-mb-16 nx-contratar" aria-labelledby="nx-contratar-t">
+        <div class="nx-contratar__head">
+          <div>
+            <h2 id="nx-contratar-t" class="nx-section__title nx-mt-0">Contrata Nexo RH</h2>
+            <p class="nx-muted nx-mt-0">{{ c.estado === 'Trial' ? 'Durante la prueba tienes todos los módulos. Elige los que quieres mantener: lo que configuraste se queda tal cual.' : 'Tu prueba gratuita terminó. Contrata para volver a usar la plataforma con todo lo que configuraste.' }}</p>
+          </div>
+          <span *ngIf="c.trialHasta && c.estado === 'Trial'" class="nx-badge nx-tone-info">Prueba hasta el {{ c.trialHasta | date: 'dd/MM/yyyy' }}</span>
+        </div>
+
+        <h3 class="nx-subtitle">1. Plan</h3>
+        <div class="nx-contratar__planes" role="radiogroup" aria-label="Plan">
+          <label *ngFor="let pl of c.planes" class="nx-contratar__opcion" [class.is-on]="k.plan === pl.codigo">
+            <input type="radio" name="k-plan" [value]="pl.codigo" [(ngModel)]="k.plan">
+            <b>{{ pl.nombre }}</b><span>{{ fmt(pl.precio) }} por colaborador · mínimo {{ fmt(pl.minimo) }}</span>
+            <small>{{ pl.limiteEmpresas === 1 ? '1 empresa' : 'Hasta ' + pl.limiteEmpresas + ' empresas' }} · {{ pl.limiteAdmins }} administradores</small>
+          </label>
+        </div>
+
+        <h3 class="nx-subtitle">2. Módulos</h3>
+        <div class="nx-contratar__mods">
+          <label *ngFor="let m of modulosContratables" class="nx-check nx-contratar__mod">
+            <input type="checkbox" [checked]="k.modulos.has(m.codigo)" (change)="alternarModulo(m.codigo)">
+            <span class="nx-grow"><b>{{ m.nombre }}</b><small class="nx-muted">{{ m.descripcion }}</small></span>
+            <span class="nx-small">+{{ fmt(m.precio) }}</span>
+          </label>
+        </div>
+
+        <h3 class="nx-subtitle">3. Forma de pago</h3>
+        <div class="nx-contratar__planes" role="radiogroup" aria-label="Forma de pago">
+          <label class="nx-contratar__opcion" [class.is-on]="k.formaPago === 'Tarjeta'">
+            <input type="radio" name="k-pago" value="Tarjeta" [(ngModel)]="k.formaPago">
+            <b><app-icon name="card" [size]="16"></app-icon> Tarjeta</b><span>Cobro automático de cada factura</span>
+            <small *ngIf="p?.tarjeta as t">{{ marca(t.marca) }} {{ ultimos(t.tarjeta) }}</small>
+            <small *ngIf="!p?.tarjeta">Necesitas registrar una tarjeta</small>
+          </label>
+          <label class="nx-contratar__opcion" [class.is-on]="k.formaPago === 'Transferencia'">
+            <input type="radio" name="k-pago" value="Transferencia" [(ngModel)]="k.formaPago">
+            <b><app-icon name="building" [size]="16"></app-icon> Transferencia</b><span>Pagas cada factura desde tu banco</span>
+            <small>Confirmamos tu pago en 1 día hábil</small>
+          </label>
+        </div>
+        <div *ngIf="k.formaPago === 'Tarjeta' && !p?.tarjeta" class="nx-banner nx-banner--compact nx-mt-12" role="note">
+          <app-icon name="info" [size]="18"></app-icon><span class="nx-grow">Registra tu tarjeta para contratar con cobro automático.</span>
+          <button type="button" class="nx-btn nx-btn--outline nx-btn--sm" [disabled]="!p?.configurado" (click)="abrirRegistro()">Registrar tarjeta</button>
+        </div>
+        <div *ngIf="k.formaPago === 'Transferencia'" class="nx-contratar__banco nx-mt-12">
+          <ng-container *ngIf="c.transferencia as b; else sinBanco">
+            <b>Datos para la transferencia</b>
+            <span>{{ b.banco }} · {{ b.titular }}{{ b.ruc ? ' · RUC ' + b.ruc : '' }}</span>
+            <span>Cuenta {{ b.cuenta }}{{ b.cci ? ' · CCI ' + b.cci : '' }}</span>
+            <small class="nx-muted">Indica el número de factura en la transferencia. Te enviamos cada factura a {{ c.facturacion.correoFacturacion || 'tu correo de facturación' }}.</small>
+          </ng-container>
+          <ng-template #sinBanco><span class="nx-muted">Te enviaremos los datos bancarios junto con tu primera factura.</span></ng-template>
+        </div>
+
+        <div class="nx-contratar__resumen">
+          <div>
+            <span class="nx-muted nx-small">Estimado mensual con tus {{ c.colaboradores }} colaboradores actuales</span>
+            <b>{{ fmt(totalContrato) }}</b>
+            <small class="nx-muted">{{ fmt(precioContrato) }} por colaborador los primeros 100, menos desde el 101 · mínimo {{ fmt(minimoContrato) }} al mes · más IGV. Lo que queda de este mes no se cobra: tu primera factura es la del próximo mes completo.</small>
+          </div>
+          <div class="nx-contratar__accion">
+            <label class="nx-check"><input type="checkbox" [(ngModel)]="k.acepto">Acepto las condiciones del servicio y la facturación mensual</label>
+            <button type="button" class="nx-btn nx-btn--primary" [disabled]="contratando || !k.formaPago || !k.acepto || (k.formaPago === 'Tarjeta' && !p?.tarjeta)" (click)="contratar()">
+              {{ contratando ? 'Contratando…' : 'Contratar' }}
+            </button>
+          </div>
+        </div>
+      </section>
+
       <div class="nx-grid nx-grid--2 nx-mb-16">
         <section class="nx-card nx-pad">
           <h2 class="nx-section__title">Tu suscripción</h2>
-          <div class="nx-fieldrow"><span>Precio por colaborador</span><span>{{ fmt(c.estimado.precioPorColaborador) }} al mes + IGV (plan {{ fmt(c.plan.precio) }} + módulos)</span></div>
+          <div *ngIf="c.formaPago" class="nx-fieldrow"><span>Forma de pago</span><span>{{ c.formaPago === 'Tarjeta' ? 'Tarjeta con cobro automático' : 'Transferencia bancaria' }}</span></div>
+          <div class="nx-fieldrow"><span>Precio por colaborador</span><span>{{ fmt(c.estimado.precioPorColaborador) }} al mes + IGV{{ c.estimado.pactada ? ' (precio pactado)' : ' los primeros 100 (plan ' + fmt(c.plan.precio) + ' + módulos); luego baja por volumen' }}</span></div>
+          <div *ngIf="!c.estimado.pactada" class="nx-fieldrow"><span>Mínimo mensual</span><span>{{ fmt(c.estimado.minimo) }} + IGV</span></div>
           <div class="nx-fieldrow"><span>Facturación</span><span>Mensual, el día 1 de cada mes · vence a fin de mes</span></div>
-          <div class="nx-fieldrow"><span>Cálculo de la próxima factura</span><span>{{ c.colaboradores }} × {{ fmt(c.estimado.precioPorColaborador) }} = {{ fmt(c.estimado.subtotal) }} + IGV {{ fmt(c.estimado.igv) }}</span></div>
+          <div class="nx-fieldrow"><span>Cálculo de la próxima factura</span><span>{{ c.colaboradores }} colaboradores{{ c.estimado.pactada ? ' × ' + fmt(c.estimado.precioPorColaborador) : (c.estimado.subtotal <= c.estimado.minimo ? ' (aplica el mínimo)' : ' con tramos por volumen') }} = {{ fmt(c.estimado.subtotal) }} + IGV {{ fmt(c.estimado.igv) }}</span></div>
           <div *ngIf="c.trialHasta" class="nx-fieldrow"><span>Fin de la prueba gratuita</span><span>{{ c.trialHasta | date: 'dd/MM/yyyy' }}</span></div>
         </section>
         <section class="nx-card nx-pad">
@@ -210,6 +290,9 @@ export class EstadoCuentaComponent implements OnDestroy {
   aPagar: Factura | null = null;
   pagando = false;
   confirmarRetiro = false;
+  /** Contract choice: plan, extra modules, payment method and acceptance. */
+  k = { plan: 'PRO', modulos: new Set<string>(['PAYROLL', 'ATTENDANCE']), formaPago: '' as '' | 'Tarjeta' | 'Transferencia', acepto: false };
+  contratando = false;
 
   constructor(private http: HttpClient, public ctx: ContextoService, private ui: UiStateService, private exportacion: ExportacionService, private pagos: PagosService) {
     this.cargar();
@@ -222,13 +305,47 @@ export class EstadoCuentaComponent implements OnDestroy {
 
   private cargar(): void {
     this.http.get<EstadoCuenta>(`${API_URL}/cuenta`).subscribe({
-      next: (c) => { this.c = c; this.f = { ...c.facturacion }; },
+      next: (c) => {
+        // The first time, the contract form starts on the current plan.
+        if (!this.c) this.k.plan = c.plan.codigo;
+        this.c = c; this.f = { ...c.facturacion };
+      },
       error: (e) => this.ui.toast(mensajeError(e)),
     });
   }
 
   private cargarPagos(): void {
     this.pagos.ver().subscribe({ next: (p) => (this.p = p), error: (e) => this.ui.toast(mensajeError(e)) });
+  }
+
+  /** Modules that add to the price (the included ones cost nothing). */
+  get modulosContratables() { return (this.c?.precios ?? []).filter((m) => m.precio > 0); }
+  alternarModulo(codigo: string): void { this.k.modulos.has(codigo) ? this.k.modulos.delete(codigo) : this.k.modulos.add(codigo); }
+  get precioContrato(): number {
+    const plan = this.c?.planes.find((x) => x.codigo === this.k.plan)?.precio ?? 0;
+    return plan + this.modulosContratables.filter((m) => this.k.modulos.has(m.codigo)).reduce((s, m) => s + m.precio, 0);
+  }
+  get minimoContrato(): number {
+    const plan = this.c?.planes.find((x) => x.codigo === this.k.plan)?.minimo ?? 0;
+    return plan + this.modulosContratables.filter((m) => this.k.modulos.has(m.codigo)).reduce((s, m) => s + m.minimo, 0);
+  }
+  get totalContrato(): number {
+    const sub = mensual(this.precioContrato, this.minimoContrato, this.c?.colaboradores ?? 0, this.c?.tramos ?? []);
+    return Math.round(sub * 1.18 * 100) / 100;
+  }
+
+  contratar(): void {
+    if (!this.k.formaPago || !this.k.acepto) return;
+    this.contratando = true;
+    this.http.post(`${API_URL}/cuenta/contratar`, { plan: this.k.plan, modulos: [...this.k.modulos], formaPago: this.k.formaPago, acepto: true }).subscribe({
+      next: () => {
+        this.contratando = false;
+        this.ui.toast('¡Gracias! Tu suscripción está activa. Te enviamos la confirmación por correo.');
+        this.cargar();
+        this.ctx.cargar().subscribe();
+      },
+      error: (e) => { this.contratando = false; this.ui.toast(mensajeError(e)); },
+    });
   }
 
   marca(m: string): string { return MARCAS[m] ?? m; }

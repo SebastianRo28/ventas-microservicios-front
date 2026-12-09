@@ -1,3 +1,6 @@
+/* Commercial site (www.{domain}), scoped under .st-*: kept in its own file. */
+@import './sitio.css';
+
 /*
  * Nexo RH design system — DS-01 Fundamentos, DS-02 Componentes, DS-03 DataTable,
  * DS-04 Modales/drawer, Topbar and Rail + Sidebar. Self-contained: no CSS framework.
@@ -927,7 +930,7 @@ app-page-header, app-data-table { display: block; }
   .nx-form-grid, .nx-fields--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nx-ficha, .nx-portal { flex-direction: column; }
   /* Stacked: columns take the full width instead of their content width. */
-  .nx-portal { align-items: stretch; }
+  .nx-portal, .nx-ficha { align-items: stretch; }
   .nx-portal__main { flex: none; }
   .nx-ficha__side, .nx-portal__side { width: 100%; min-width: 0; }
   /* Registrar Asistencia moves up, under the cover, instead of after the whole wall. */
@@ -1963,3 +1966,38 @@ a.nx-card:hover, button.nx-card:hover, .nx-tile:hover, .nx-tpl-card:hover, .nx-d
 .nx-skel-box { height: auto; }
 @keyframes nx-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .nx-skel span, .nx-skel-box { animation: none; } }
+
+/* Estado de cuenta › Contrata Nexo RH */
+.nx-contratar { border: 2px solid var(--nx-primary-700); }
+.nx-contratar__head { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
+.nx-contratar .nx-subtitle { margin: 18px 0 10px; font-size: 14px; font-weight: 700; }
+.nx-contratar__planes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.nx-contratar__opcion { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1.5px solid var(--nx-border); border-radius: var(--nx-radius-lg); cursor: pointer; }
+.nx-contratar__opcion input { position: absolute; opacity: 0; pointer-events: none; }
+.nx-contratar__opcion:has(input:focus-visible) { outline: 2px solid var(--nx-primary-700); outline-offset: 2px; }
+.nx-contratar__opcion.is-on { border-color: var(--nx-primary-700); background: var(--nx-primary-50); }
+.nx-contratar__opcion b { display: inline-flex; align-items: center; gap: 6px; }
+.nx-contratar__opcion span { font-size: 13.5px; }
+.nx-contratar__opcion small { font-size: 12.5px; color: var(--nx-muted); }
+.nx-contratar__mods { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 16px; }
+.nx-contratar__mod { align-items: flex-start; padding: 8px 0; }
+.nx-contratar__mod b { display: block; font-size: 14px; }
+.nx-contratar__mod small { display: block; font-size: 12.5px; }
+.nx-contratar__banco { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--nx-radius-lg); background: var(--nx-gray-50, #f6f7f8); font-size: 14px; }
+.nx-contratar__resumen { display: flex; gap: 20px; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--nx-border); }
+.nx-contratar__resumen > div:first-child { display: flex; flex-direction: column; gap: 2px; max-width: 560px; }
+.nx-contratar__resumen b { font-size: 26px; font-weight: 800; }
+.nx-contratar__accion { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+@media (max-width: 767.98px) { .nx-contratar__accion { align-items: stretch; width: 100%; } }
+
+/* Remuneraciones › CTS */
+.nx-cts__filtros { align-items: flex-end; gap: 16px; }
+.nx-field--inline { flex-direction: row; align-items: center; gap: 8px; }
+.nx-cts__obs { display: flex; gap: 4px; align-items: flex-start; color: var(--nx-warning-900, #92400e); margin-top: 2px; }
+
+/* Ficha › Terminar trabajo (liquidación) */
+.nx-liq__desc td { color: var(--nx-muted); }
+.nx-liq__obs { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--nx-warning-900, #92400e); }
+.nx-liq__obs li { display: flex; gap: 6px; align-items: flex-start; }
+.nx-liq__tabla td, .nx-liq__tabla th { white-space: normal; }
+.nx-liq__tabla td.nx-num { white-space: nowrap; }

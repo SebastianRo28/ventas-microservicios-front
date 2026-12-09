@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { UiStateService } from './core/ui-state.service';
+import { esSitio } from './sitio/sitio.service';
 import { cuentaCancelada$, cuentaSuspendida$, mantenimiento$, supportReadOnly$ } from './core/eventos';
 
 /** Sign-in pages and required account steps: shown without the topbar and menu. */
@@ -14,7 +15,7 @@ const SIN_LAYOUT = /^\/(login|acceso|olvide|restablecer|activar|cambiar-password
 })
 export class AppComponent {
   /** Login and change-password pages are shown without the app layout. */
-  esLogin = SIN_LAYOUT.test(location.pathname);
+  esLogin = esSitio() || SIN_LAYOUT.test(location.pathname);
   readonly consola = /^admin\./.test(location.hostname);
 
   constructor(public ui: UiStateService, router: Router) {
@@ -31,6 +32,6 @@ export class AppComponent {
     // admin.{domain} is the provider console: everything outside /consola goes there.
     if (this.consola && !location.pathname.startsWith('/consola')) router.navigateByUrl('/consola');
     router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe((e) => (this.esLogin = SIN_LAYOUT.test(e.urlAfterRedirects)));
+      .subscribe((e) => (this.esLogin = esSitio() || SIN_LAYOUT.test(e.urlAfterRedirects)));
   }
 }

@@ -129,7 +129,10 @@
       <label class="nx-field">Tipo de comisión
         <select class="nx-select" name="comision" [(ngModel)]="f.comision" [disabled]="f.regimen !== 'AFP'"><option>Flujo</option><option>Mixta</option></select>
       </label>
-      <div></div>
+      <label class="nx-field">Hijos con derecho a asignación familiar
+        <input class="nx-input" name="hijos" type="number" min="0" max="20" step="1" inputmode="numeric" [(ngModel)]="f.hijos">
+        <small class="nx-hint">Menores de 18, o hasta 24 si estudian. Con uno o más, la planilla paga el 10 % de la RMV.</small>
+      </label>
       <label class="nx-field">Banco<select class="nx-select" name="banco" [(ngModel)]="f.banco"><option>BCP</option><option>BBVA</option><option>Interbank</option><option>Scotiabank</option><option>Banco de la Nación</option></select></label>
       <label class="nx-field">Tipo de cuenta<select class="nx-select" name="tipoCuenta" [(ngModel)]="f.tipoCuenta"><option>Ahorros</option><option>Corriente</option></select></label>
       <label class="nx-field">Número de cuenta<input class="nx-input" name="cuenta" inputmode="numeric" placeholder="Ej. 19312345678012" [(ngModel)]="f.cuenta"></label>

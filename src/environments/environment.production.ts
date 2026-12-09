@@ -5,4 +5,6 @@
 export const environment = {
   production: true,
   apiUrl: '/api',
+  /** Platform domain: {slug}.nexorh.pe is each company, www.nexorh.pe and nexorh.pe the commercial site, app.nexorh.pe the global sign-in. */
+  dominio: 'nexorh.pe',
 };

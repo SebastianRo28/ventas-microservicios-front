@@ -1,5 +1,8 @@
 import { Component, OnDestroy } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { API_URL } from '../../core/api';
+import { mensajeError } from '../../core/auth.service';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, switchMap } from 'rxjs';
 import { AsistenciaService } from '../../core/asistencia.service';
 import { ControlAsistenciaService, dur, Jornada, rangoFechas, sumarDias } from '../../core/control-asistencia.service';
@@ -11,7 +14,14 @@ import { UiStateService } from '../../core/ui-state.service';
 const TABS = ['Resumen', 'Boletas de Pago', 'Documentos', 'Historia', 'Bitácora', 'Asistencia', 'Ítems', 'Vacaciones', 'Talento', 'Capacitaciones', 'Activos'];
 const DROP = new Set(['Asistencia', 'Talento', 'Ítems']);
 
-interface Field { label: string; value: string; link?: string; action?: string; }
+interface Field { label: string; value: string; link?: string; action?: string; run?: () => void; }
+interface ConceptoLiquidacion { codigo: string; concepto: string; detalle: string; monto: number; clase: 'Beneficio' | 'Descuento' | 'Aporte'; }
+interface Liquidacion {
+  colaboradorId: number; nombre: string; documento: string; cargo: string; ingreso: string; fechaCese: string; motivo: string; tiempoServicio: string;
+  remuneracionComputable: number; conceptos: ConceptoLiquidacion[]; beneficios: number; descuentos: number; neto: number; aportesEmpleador: number;
+  fechaLimitePago: string; observaciones: string[];
+}
+interface Cese { conLiquidacion: boolean; fecha: string; motivo: string; paso: 'datos' | 'previa' | 'listo'; ocupado: boolean; error: string; resultado: Liquidacion | null; }
 interface Bars { title: string; unit: string; values: number[]; fmt: (n: number) => string; }
 
 /** P-01.7 Ficha del Colaborador (admin) and Mi ficha (collaborator view). */
@@ -64,7 +74,7 @@ export class FichaComponent implements OnDestroy {
     return campo;
   }
 
-  constructor(route: ActivatedRoute, private data: HrDataService, private asistencia: AsistenciaService, public ui: UiStateService, public ca: ControlAsistenciaService, private portal: PortalService) {
+  constructor(private http: HttpClient, private router: Router, route: ActivatedRoute, private data: HrDataService, private asistencia: AsistenciaService, public ui: UiStateService, public ca: ControlAsistenciaService, private portal: PortalService) {
     this.colabView = !!route.snapshot.data['colabView'];
     this.sub = route.paramMap.pipe(
       switchMap((p) => data.colaborador(this.colabView ? portal.yoId : Number(p.get('id'))))
@@ -87,6 +97,87 @@ export class FichaComponent implements OnDestroy {
   get nombreCompleto(): string { return this.c ? `${this.c.nombres} ${this.c.apellidos}` : ''; }
 
   toggle(k: string): void { this.open.has(k) ? this.open.delete(k) : this.open.add(k); }
+
+  // --- Terminar trabajo (cese) --------------------------------------------------------------------------------
+  readonly motivosCese = ['Renuncia', 'Término de contrato', 'Despido', 'Mutuo disenso', 'Fallecimiento', 'Jubilación', 'Otro'];
+  readonly fmt = soles;
+  cese: Cese | null = null;
+  abrirCese(conLiquidacion: boolean): void {
+    this.terminarOpen = false;
+    this.cese = { conLiquidacion, fecha: '', motivo: 'Renuncia', paso: 'datos', ocupado: false, error: '', resultado: null };
+  }
+  cerrarCese(): void { if (this.cese?.paso === 'listo') this.irAVigentes(); else this.cese = null; }
+  get mesCese(): string {
+    const [, m, a] = (this.cese?.fecha ?? '').split('/');
+    const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
+    return m ? `${meses[+m - 1]} de ${a}` : 'su último mes';
+  }
+  private errorCese(e: unknown): string {
+    const errs = (e as { error?: { errors?: Record<string, string[]> } })?.error?.errors;
+    return errs ? Object.values(errs)[0]?.[0] ?? mensajeError(e) : mensajeError(e);
+  }
+  calcularLiquidacion(): void {
+    const k = this.cese, c = this.c;
+    if (!k || !c) return;
+    k.ocupado = true; k.error = '';
+    this.http.get<Liquidacion>(`${API_URL}/colaboradores/${c.id}/liquidacion`, { params: { fecha: k.fecha, motivo: k.motivo } }).subscribe({
+      next: (r) => { k.ocupado = false; k.resultado = r; k.paso = 'previa'; },
+      error: (e) => { k.ocupado = false; k.error = this.errorCese(e); },
+    });
+  }
+  registrarCese(): void {
+    const k = this.cese, c = this.c;
+    if (!k || !c) return;
+    k.ocupado = true; k.error = '';
+    this.http.post<Liquidacion | null>(`${API_URL}/colaboradores/${c.id}/cese`, { fecha: k.fecha, motivo: k.motivo, conLiquidacion: k.conLiquidacion }).subscribe({
+      next: (r) => { k.ocupado = false; k.resultado = r; k.paso = 'listo'; },
+      error: (e) => { k.ocupado = false; k.error = this.errorCese(e); },
+    });
+  }
+  irAVigentes(): void {
+    const id = this.c?.id;
+    this.cese = null;
+    if (id !== undefined) this.data.quitarColaborador(id);
+    this.router.navigateByUrl('/admin/colaboradores/vigentes');
+  }
+  /** Printable settlement sheet (to sign by both parties). */
+  hojaLiquidacion(r: Liquidacion): void {
+    const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[ch]);
+    const filas = r.conceptos.filter((x) => x.clase !== 'Aporte').map((x) =>
+      `<tr><td>${esc(x.concepto)}<div style="color:#5B6475;font-size:12px">${esc(x.detalle)}</div></td><td align="right">${x.clase === 'Descuento' ? '−' : ''}${this.fmt(x.monto)}</td></tr>`).join('');
+    const html = `<!doctype html><html lang="es"><meta charset="utf-8"><title>Liquidación · ${esc(r.nombre)}</title>
+<body style="font-family:system-ui,sans-serif;padding:40px;color:#1C2433;max-width:720px">
+<h1 style="margin:0 0 4px">Liquidación de beneficios sociales</h1><p style="margin:0 0 20px;color:#5B6475">${esc(this.data.empresa)}</p>
+<p><b>Trabajador:</b> ${esc(r.nombre)} · ${esc(r.documento)}<br><b>Cargo:</b> ${esc(r.cargo)}<br><b>Ingreso:</b> ${esc(r.ingreso)} · <b>Cese:</b> ${esc(r.fechaCese)} (${esc(r.motivo)})<br><b>Tiempo de servicio:</b> ${esc(r.tiempoServicio)}<br><b>Remuneración computable:</b> ${this.fmt(r.remuneracionComputable)}</p>
+<table style="width:100%;border-collapse:collapse" border="1" cellpadding="8"><tr><th align="left">Concepto</th><th align="right">Monto</th></tr>${filas}
+<tr><td><b>Neto a pagar</b></td><td align="right"><b>${this.fmt(r.neto)}</b></td></tr></table>
+<p style="margin-top:48px;display:flex;gap:80px"><span style="border-top:1px solid #1C2433;padding-top:6px;min-width:220px">Empleador</span><span style="border-top:1px solid #1C2433;padding-top:6px;min-width:220px">Trabajador</span></p>
+<p style="color:#5B6475;font-size:12px">Se paga dentro de las 48 horas del cese (hasta el ${esc(r.fechaLimitePago)}). D.S. 001-97-TR, Ley 27735 y D. Leg. 713.</p></body></html>`;
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    Object.assign(document.createElement('a'), { href: url, download: `liquidacion-${r.documento}.html` }).click();
+    URL.revokeObjectURL(url);
+  }
+
+  /** Family allowance: children with the right to it (under 18, or up to 24 in higher education). */
+  hijos: number | null = null;
+  guardandoHijos = false;
+  abrirHijos(): void { this.hijos = this.c?.detalle?.hijosAsignacionFamiliar ?? 0; }
+  guardarHijos(): void {
+    const c = this.c;
+    if (!c || this.hijos === null || this.hijos < 0 || this.hijos > 20) return;
+    const hijos = Math.floor(this.hijos);
+    this.guardandoHijos = true;
+    this.http.put(`${API_URL}/colaboradores/${c.id}/asignacion-familiar`, { hijos }).subscribe({
+      next: () => {
+        this.guardandoHijos = false;
+        c.detalle = { ...(c.detalle ?? {}), hijosAsignacionFamiliar: hijos };
+        this.hijos = null;
+        this.load(c);
+        this.ui.toast(hijos > 0 ? 'Asignación familiar activada: se pagará desde la planilla del mes en curso' : 'Asignación familiar retirada');
+      },
+      error: (e) => { this.guardandoHijos = false; this.ui.toast(mensajeError(e)); },
+    });
+  }
 
   private load(c?: Colaborador): void {
     this.c = c;
@@ -119,6 +210,13 @@ export class FichaComponent implements OnDestroy {
       { label: 'Plan de salud', value: dash(d.planSalud) },
       { label: 'Régimen pensionario', value: dash(d.pension) },
       { label: 'CUSPP', value: dash(d.cuspp) },
+      {
+        label: 'Asignación familiar',
+        value: (d.hijosAsignacionFamiliar ?? 0) > 0
+          ? `Sí · ${d.hijosAsignacionFamiliar} ${d.hijosAsignacionFamiliar === 1 ? 'hijo' : 'hijos'} con derecho`
+          : 'No corresponde',
+        ...(this.colabView ? {} : { action: 'Editar', run: () => this.abrirHijos() }),
+      },
       { label: 'Banco', value: dash(d.banco) },
       { label: 'Forma de pago', value: dash(d.formaPago) },
     ];

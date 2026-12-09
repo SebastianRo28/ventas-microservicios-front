@@ -5,4 +5,6 @@
 export const environment = {
   production: false,
   apiUrl: '/api',
+  /** Platform domain: {slug}.localhost is each company, www.localhost the commercial site, app.localhost the global sign-in. */
+  dominio: 'localhost',
 };

@@ -78,6 +78,25 @@ import { UiStateService } from '../core/ui-state.service';
         </table>
         <ng-template #sinSol><p class="nx-muted cx-vacio">Sin solicitudes pendientes.</p></ng-template>
       </section>
+
+      <section class="nx-card">
+        <div class="cx-tabla__cab"><h2 class="nx-section__title nx-mt-0">Solicitudes de demo</h2><span class="nx-badge">{{ d.demos?.length ?? 0 }}</span></div>
+        <table class="nx-table cx-tabla" *ngIf="d.demos?.length; else sinDemos">
+          <thead><tr><th>Empresa</th><th>Contacto</th><th>Colaboradores</th><th>Mensaje</th><th>Fecha</th><th></th></tr></thead>
+          <tbody><tr *ngFor="let x of d.demos">
+            <td><b>{{ x.empresa }}</b></td>
+            <td>{{ x.nombre }}<span *ngIf="x.cargo" class="nx-muted"> · {{ x.cargo }}</span><br>
+              <a [href]="'mailto:' + x.correo">{{ x.correo }}</a><span *ngIf="x.celular" class="nx-muted"> · {{ x.celular }}</span></td>
+            <td>{{ x.colaboradores || '—' }}</td><td class="nx-muted">{{ x.mensaje || '—' }}</td>
+            <td>{{ x.creadaEn | date: 'dd/MM/yyyy HH:mm' }}</td>
+            <td class="nx-text-right cx-acciones">
+              <button type="button" class="nx-btn nx-btn--primary nx-btn--sm" (click)="demo(x.id, 'Contactada')">Contactada</button>
+              <button type="button" class="nx-btn nx-btn--outline nx-btn--sm" (click)="demo(x.id, 'Descartada')">Descartar</button>
+            </td>
+          </tr></tbody>
+        </table>
+        <ng-template #sinDemos><p class="nx-muted cx-vacio">Sin solicitudes de demo pendientes.</p></ng-template>
+      </section>
     </ng-container>
   `
 })
@@ -109,6 +128,14 @@ export class ConsolaDashboardComponent {
   mes(p: string): string { return MESES[+p.split('-')[1] - 1]; }
   etiqueta(p: string): string { return `${this.mes(p)} ${p.split('-')[0]}`; }
   pct(n: number): number { const t = this.d!.planes.reduce((a, p) => a + p.tenants, 0); return t ? Math.round(n * 100 / t) : 0; }
+
+  /** Marks a demo request as handled (it leaves the dashboard). */
+  demo(id: number, estado: 'Contactada' | 'Descartada'): void {
+    this.c.post(`demos/${id}/estado`, { estado }).subscribe({
+      next: () => { this.ui.toast(estado === 'Contactada' ? 'Demo marcada como contactada' : 'Solicitud descartada'); this.cargar(); },
+      error: (e) => this.ui.toast(errorConsola(e)),
+    });
+  }
 
   resolver(id: number, aprobar: boolean): void {
     this.c.post(`solicitudes/${id}/${aprobar ? 'aprobar' : 'rechazar'}`, {}).subscribe({

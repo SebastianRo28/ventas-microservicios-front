@@ -121,6 +121,7 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'rem', label: 'Remuneraciones', icon: 'dollar', modulo: 'PAYROLL', items: [
       { label: 'Panel de Control', icon: 'gauge', path: 'rem/panel' },
       { label: 'Procesos', icon: 'receipt', path: 'rem/procesos' },
+      { label: 'CTS', icon: 'wallet', path: 'rem/cts' },
       { label: 'Archivos y Pagos', icon: 'card', path: 'rem/archivos-pagos' },
       {
         label: 'Ítems', icon: 'list', children: [

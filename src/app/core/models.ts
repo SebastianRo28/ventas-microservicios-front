@@ -35,6 +35,8 @@ export interface ColaboradorDetalle {
   planSalud?: string;
   pension?: string;
   cuspp?: string;
+  /** Children that give the right to the family allowance (10 % of the minimum wage, calculated by payroll). */
+  hijosAsignacionFamiliar?: number;
   banco?: string;
   formaPago?: string;
   supervisor?: string;

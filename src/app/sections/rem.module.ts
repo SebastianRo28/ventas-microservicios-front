@@ -12,11 +12,13 @@ import { TablasParametrosComponent } from '../features/remuneraciones/tablas-par
 import { TiposKpiComponent } from '../features/remuneraciones/tipos-kpi.component';
 import { DatosKpiComponent } from '../features/remuneraciones/datos-kpi.component';
 import { RemConfigComponent } from '../features/remuneraciones/rem-config.component';
+import { CtsComponent } from '../features/remuneraciones/cts.component';
 
 /** Screens of the "rem" section; loaded on first visit to /rem. */
 const SCREENS = {
   'rem/panel': PanelComponent,
   'rem/procesos': ProcesosComponent,
+  'rem/cts': CtsComponent,
   'rem/archivos-pagos': ArchivosPagosComponent,
   'rem/items/tipos': TiposItemComponent,
   'rem/items/asignacion': AsignacionItemsComponent,
@@ -33,6 +35,7 @@ const routes: Routes = [
 @NgModule({
   declarations: [
     ProcesosComponent,
+    CtsComponent,
     ArchivosPagosComponent,
     TiposItemComponent,
     AsignacionItemsComponent,

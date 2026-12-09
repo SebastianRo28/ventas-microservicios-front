@@ -40,8 +40,8 @@
             Terminar trabajo<app-icon name="chevron-down" [size]="16"></app-icon>
           </button>
           <div *ngIf="terminarOpen" class="nx-popover nx-ficha__menu">
-            <button type="button" class="nx-menu-item" (click)="terminarOpen = false">Con liquidación</button>
-            <button type="button" class="nx-menu-item" (click)="terminarOpen = false">Sin liquidación</button>
+            <button type="button" class="nx-menu-item" (click)="abrirCese(true)">Con liquidación</button>
+            <button type="button" class="nx-menu-item" (click)="abrirCese(false)">Sin liquidación</button>
           </div>
         </div>
         <button type="button" class="nx-btn nx-btn--outline">Editar trabajo</button>
@@ -157,7 +157,7 @@
     <div *ngIf="open.has(k)" class="nx-ficha__group-body">
       <div *ngFor="let f of fields" class="nx-fieldrow">
         <span>{{ f.label }}</span>
-        <span>{{ f.value }}<ng-container *ngIf="f.action">&ngsp;<a *ngIf="f.link; else sinRuta" [routerLink]="f.link">{{ f.action }}</a><ng-template #sinRuta><a href="#" (click)="$event.preventDefault()">{{ f.action }}</a></ng-template></ng-container></span>
+        <span>{{ f.value }}<ng-container *ngIf="f.action">&ngsp;<a *ngIf="f.link; else sinRuta" [routerLink]="f.link">{{ f.action }}</a><ng-template #sinRuta><button *ngIf="f.run; else sinAccion" type="button" class="nx-link-btn" (click)="f.run()">{{ f.action }}</button><ng-template #sinAccion><a href="#" (click)="$event.preventDefault()">{{ f.action }}</a></ng-template></ng-template></ng-container></span>
       </div>
     </div>
   </div>
@@ -177,3 +177,79 @@
 </ng-template>
 
 <app-boleta-modal *ngIf="boletaVer !== null" [boletaId]="boletaVer" (closed)="boletaVer = null"></app-boleta-modal>
+
+<!-- Family allowance (Ley 25129): payroll pays 10 % of the minimum wage while there are children with the right to it. -->
+<app-modal *ngIf="hijos !== null" title="Asignación familiar" width="480px" (closed)="hijos = null">
+  <p class="nx-muted nx-mt-0">Corresponde a quien tiene hijos menores de 18 años, o hasta 24 si siguen estudios superiores. La planilla paga el 10 % de la remuneración mínima vital cada mes, sin importar cuántos hijos tenga.</p>
+  <label class="nx-field">Hijos con derecho a asignación familiar
+    <input class="nx-input" type="number" min="0" max="20" step="1" [(ngModel)]="hijos" inputmode="numeric">
+  </label>
+  <p class="nx-hint">Pide la partida de nacimiento o, para hijos de 18 a 24 años, la constancia de estudios.</p>
+  <ng-container modal-footer>
+    <button type="button" class="nx-btn nx-btn--outline" (click)="hijos = null">Cancelar</button>
+    <button type="button" class="nx-btn nx-btn--primary" [disabled]="guardandoHijos || hijos === null || hijos < 0 || hijos > 20" (click)="guardarHijos()">{{ guardandoHijos ? 'Guardando…' : 'Guardar' }}</button>
+  </ng-container>
+</app-modal>
+
+<!-- Terminar trabajo: last working day, reason and (optionally) the settlement of social benefits. -->
+<app-modal *ngIf="cese as k" [title]="k.paso === 'listo' ? 'Cese registrado' : 'Terminar trabajo · ' + nombreCompleto" [width]="k.paso === 'previa' ? '760px' : '520px'" (closed)="cerrarCese()">
+  <ng-container *ngIf="k.paso === 'datos'">
+    <p class="nx-muted nx-mt-0">{{ k.conLiquidacion ? 'Calcula la liquidación de beneficios sociales: CTS, gratificación y vacaciones truncas. Revísala antes de registrar el cese.' : 'Registra el cese sin liquidación (por ejemplo, si la calculas fuera de Nexo RH).' }}</p>
+    <div class="nx-form-grid">
+      <label class="nx-field">Último día de trabajo*
+        <span class="nx-input-icon nx-input-icon--end"><input nxFecha class="nx-input" [(ngModel)]="k.fecha" placeholder="DD/MM/AAAA"><app-icon name="calendar" [size]="16"></app-icon></span>
+      </label>
+      <label class="nx-field">Motivo*
+        <select class="nx-select" [(ngModel)]="k.motivo"><option *ngFor="let m of motivosCese" [value]="m">{{ m }}</option></select>
+      </label>
+    </div>
+    <p *ngIf="k.error" class="nx-error" role="alert">{{ k.error }}</p>
+  </ng-container>
+
+  <ng-container *ngIf="k.paso === 'previa' && k.resultado as r">
+    <div class="nx-fieldrow"><span>Tiempo de servicio</span><span>{{ r.tiempoServicio }} (desde el {{ r.ingreso }})</span></div>
+    <div class="nx-fieldrow"><span>Remuneración computable</span><span>{{ fmt(r.remuneracionComputable) }}</span></div>
+    <div class="nx-dt__scroll nx-mt-12">
+      <table class="nx-table nx-liq__tabla" aria-label="Conceptos de la liquidación">
+        <thead><tr><th>Concepto</th><th>Cálculo</th><th class="nx-num">Monto</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let x of r.conceptos" [class.nx-liq__desc]="x.clase !== 'Beneficio'">
+            <td><b>{{ x.concepto }}</b><span *ngIf="x.clase === 'Aporte'" class="nx-small nx-muted"> (empleador)</span></td>
+            <td class="nx-small nx-muted">{{ x.detalle }}</td>
+            <td class="nx-num">{{ x.clase === 'Descuento' ? '−' : '' }}{{ fmt(x.monto) }}</td>
+          </tr>
+        </tbody>
+        <tfoot><tr><td colspan="2"><b>Neto a pagar</b>&ngsp;<span class="nx-small nx-muted">hasta el {{ r.fechaLimitePago }} (48 horas)</span></td><td class="nx-num"><b>{{ fmt(r.neto) }}</b></td></tr></tfoot>
+      </table>
+    </div>
+    <ul *ngIf="r.observaciones.length" class="nx-liq__obs">
+      <li *ngFor="let o of r.observaciones"><app-icon name="alert" [size]="14"></app-icon>{{ o }}</li>
+    </ul>
+    <p class="nx-hint">La remuneración de los días trabajados de {{ mesCese }} se paga en la planilla de ese mes.</p>
+    <p *ngIf="k.error" class="nx-error" role="alert">{{ k.error }}</p>
+  </ng-container>
+
+  <ng-container *ngIf="k.paso === 'listo'">
+    <div class="nx-empty nx-empty--compact">
+      <span class="nx-iconbox nx-iconbox--56 nx-iconbox--round nx-tone-success"><app-icon name="checkcircle" [size]="26"></app-icon></span>
+      <b>{{ nombreCompleto }} cesa el {{ k.fecha }}</b>
+      <span class="nx-muted nx-small">Desde el día siguiente deja de figurar entre los colaboradores vigentes y no se factura.{{ k.resultado ? ' Paga la liquidación hasta el ' + k.resultado.fechaLimitePago + '.' : '' }}</span>
+    </div>
+  </ng-container>
+
+  <ng-container modal-footer>
+    <ng-container *ngIf="k.paso === 'datos'">
+      <button type="button" class="nx-btn nx-btn--outline" (click)="cerrarCese()">Cancelar</button>
+      <button *ngIf="k.conLiquidacion" type="button" class="nx-btn nx-btn--primary" [disabled]="k.ocupado || !k.fecha" (click)="calcularLiquidacion()">{{ k.ocupado ? 'Calculando…' : 'Calcular liquidación' }}</button>
+      <button *ngIf="!k.conLiquidacion" type="button" class="nx-btn nx-btn--danger-solid" [disabled]="k.ocupado || !k.fecha" (click)="registrarCese()">{{ k.ocupado ? 'Registrando…' : 'Registrar cese' }}</button>
+    </ng-container>
+    <ng-container *ngIf="k.paso === 'previa'">
+      <button type="button" class="nx-btn nx-btn--outline" (click)="k.paso = 'datos'">Volver</button>
+      <button type="button" class="nx-btn nx-btn--danger-solid" [disabled]="k.ocupado" (click)="registrarCese()">{{ k.ocupado ? 'Registrando…' : 'Registrar cese y liquidación' }}</button>
+    </ng-container>
+    <ng-container *ngIf="k.paso === 'listo'">
+      <button *ngIf="k.resultado" type="button" class="nx-btn nx-btn--outline" (click)="hojaLiquidacion(k.resultado)"><app-icon name="file" [size]="16"></app-icon>Hoja de liquidación</button>
+      <button type="button" class="nx-btn nx-btn--primary" (click)="irAVigentes()">Ir a colaboradores vigentes</button>
+    </ng-container>
+  </ng-container>
+</app-modal>
