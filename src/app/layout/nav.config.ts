@@ -122,6 +122,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Panel de Control', icon: 'gauge', path: 'rem/panel' },
       { label: 'Procesos', icon: 'receipt', path: 'rem/procesos' },
       { label: 'CTS', icon: 'wallet', path: 'rem/cts' },
+      { label: 'PLAME', icon: 'file', path: 'rem/plame' },
+      { label: 'T-Registro', icon: 'users', path: 'rem/t-registro' },
       { label: 'Archivos y Pagos', icon: 'card', path: 'rem/archivos-pagos' },
       {
         label: 'Ítems', icon: 'list', children: [

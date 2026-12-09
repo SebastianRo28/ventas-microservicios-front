@@ -13,12 +13,17 @@ import { TiposKpiComponent } from '../features/remuneraciones/tipos-kpi.componen
 import { DatosKpiComponent } from '../features/remuneraciones/datos-kpi.component';
 import { RemConfigComponent } from '../features/remuneraciones/rem-config.component';
 import { CtsComponent } from '../features/remuneraciones/cts.component';
+import { PlameComponent } from '../features/remuneraciones/plame.component';
+import { TRegistroComponent } from '../features/remuneraciones/t-registro.component';
+import { FichaModule } from '../features/colaboradores/ficha.module';
 
 /** Screens of the "rem" section; loaded on first visit to /rem. */
 const SCREENS = {
   'rem/panel': PanelComponent,
   'rem/procesos': ProcesosComponent,
   'rem/cts': CtsComponent,
+  'rem/plame': PlameComponent,
+  'rem/t-registro': TRegistroComponent,
   'rem/archivos-pagos': ArchivosPagosComponent,
   'rem/items/tipos': TiposItemComponent,
   'rem/items/asignacion': AsignacionItemsComponent,
@@ -36,6 +41,8 @@ const routes: Routes = [
   declarations: [
     ProcesosComponent,
     CtsComponent,
+    PlameComponent,
+    TRegistroComponent,
     ArchivosPagosComponent,
     TiposItemComponent,
     AsignacionItemsComponent,
@@ -44,6 +51,6 @@ const routes: Routes = [
     DatosKpiComponent,
     RemConfigComponent,
   ],
-  imports: [SharedModule, PanelModule, RouterModule.forChild(routes)],
+  imports: [SharedModule, PanelModule, FichaModule, RouterModule.forChild(routes)],
 })
 export class RemModule {}

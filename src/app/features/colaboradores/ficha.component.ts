@@ -158,6 +158,33 @@ export class FichaComponent implements OnDestroy {
     URL.revokeObjectURL(url);
   }
 
+  /** Data SUNAT asks for the T-Registro (sex, address, occupation…): status in Previsión y Pago, edited in a modal. */
+  sunatAbierto = false;
+  /** Pay account (bank, number, CCI) and CTS account. */
+  cuentaAbierta = false;
+  cuentaGuardada(c: { resumen?: string | null }): void {
+    const campo = this.prevision.find((x) => x.label === 'Banco');
+    if (campo) campo.value = c.resumen || '—';
+    const forma = this.prevision.find((x) => x.label === 'Forma de pago');
+    if (forma && c.resumen) forma.value = 'Depósito en cuenta';
+    // The pay account is part of the T-Registro data: refresh its status.
+    if (this.c) this.http.get<{ faltantes: string[] }>(`${API_URL}/colaboradores/${this.c.id}/sunat`).subscribe((r) => this.estadoSunat(r.faltantes));
+  }
+  private cargarSunat(id: number): void {
+    const campo: Field = { label: 'Datos SUNAT (T-Registro)', value: 'Revisando…', action: 'Completar', run: () => (this.sunatAbierto = true) };
+    this.prevision = [...this.prevision, campo];
+    this.http.get<{ faltantes: string[] }>(`${API_URL}/colaboradores/${id}/sunat`).subscribe({
+      next: (r) => this.estadoSunat(r.faltantes),
+      error: () => (campo.value = '—'),
+    });
+  }
+  estadoSunat(faltantes: string[]): void {
+    const campo = this.prevision.find((x) => x.label === 'Datos SUNAT (T-Registro)');
+    if (!campo) return;
+    campo.value = faltantes.length ? `Faltan ${faltantes.length} ${faltantes.length === 1 ? 'dato' : 'datos'} para el alta` : 'Completos';
+    campo.action = faltantes.length ? 'Completar' : 'Editar';
+  }
+
   /** Family allowance: children with the right to it (under 18, or up to 24 in higher education). */
   hijos: number | null = null;
   guardandoHijos = false;
@@ -217,9 +244,10 @@ export class FichaComponent implements OnDestroy {
           : 'No corresponde',
         ...(this.colabView ? {} : { action: 'Editar', run: () => this.abrirHijos() }),
       },
-      { label: 'Banco', value: dash(d.banco) },
+      { label: 'Banco', value: dash(d.banco), ...(this.colabView ? {} : { action: 'Editar', run: () => (this.cuentaAbierta = true) }) },
       { label: 'Forma de pago', value: dash(d.formaPago) },
     ];
+    if (!this.colabView) this.cargarSunat(c.id);
     this.trabajo = [
       { label: 'Cargo', value: c.cargo },
       { label: 'Área', value: `${c.area} (${c.division})` },

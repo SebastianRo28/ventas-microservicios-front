@@ -2001,3 +2001,24 @@ a.nx-card:hover, button.nx-card:hover, .nx-tile:hover, .nx-tpl-card:hover, .nx-d
 .nx-liq__obs li { display: flex; gap: 6px; align-items: flex-start; }
 .nx-liq__tabla td, .nx-liq__tabla th { white-space: normal; }
 .nx-liq__tabla td.nx-num { white-space: nowrap; }
+
+/* Remuneraciones › PLAME */
+.nx-plame__lista { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.nx-plame__error { border-color: var(--nx-danger, #C2410C); }
+.nx-plame__grid { align-items: start; }
+.nx-plame__grid code, .nx-card code { font-size: 12px; }
+@media (max-width: 900px) { .nx-plame__grid { grid-template-columns: 1fr; } }
+
+/* Ficha › Datos para SUNAT (T-Registro) */
+.nx-sunat__par { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px; }
+.nx-sunat__buscar { position: relative; }
+.nx-sunat__opciones { position: absolute; z-index: 30; top: calc(100% - 2px); left: 0; right: 0; max-height: 240px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
+  background: var(--nx-surface); border: 1px solid var(--nx-border); border-radius: var(--nx-radius); box-shadow: 0 8px 24px rgba(16, 24, 40, .12); }
+.nx-sunat__opciones li { padding: 7px 8px; border-radius: 6px; font-size: 13px; font-weight: 400; cursor: pointer; }
+.nx-sunat__opciones li:hover { background: var(--nx-surface-alt); }
+.nx-sunat__opciones code { color: var(--nx-muted); font-size: 11.5px; margin-right: 4px; }
+.nx-sunat__checks { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-top: 16px; }
+.nx-treg__faltan { min-width: 240px; max-width: 380px; white-space: normal; margin-top: 4px; }
+.nx-cts__filtros .nx-field--inline { white-space: nowrap; }
+.nx-treg__vacio { padding: 24px; margin: 0; text-align: center; }
+.nx-sunat__titulo { margin-top: 24px; }

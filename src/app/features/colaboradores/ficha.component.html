@@ -179,6 +179,9 @@
 <app-boleta-modal *ngIf="boletaVer !== null" [boletaId]="boletaVer" (closed)="boletaVer = null"></app-boleta-modal>
 
 <!-- Family allowance (Ley 25129): payroll pays 10 % of the minimum wage while there are children with the right to it. -->
+<app-ficha-cuenta *ngIf="cuentaAbierta && c" [colaboradorId]="c.id" (saved)="cuentaGuardada($event)" (closed)="cuentaAbierta = false"></app-ficha-cuenta>
+<app-ficha-sunat *ngIf="sunatAbierto && c" [colaboradorId]="c.id" [tipoDocumento]="c.detalle?.tipoDocumento || 'DNI'" (saved)="estadoSunat($event)" (closed)="sunatAbierto = false"></app-ficha-sunat>
+
 <app-modal *ngIf="hijos !== null" title="Asignación familiar" width="480px" (closed)="hijos = null">
   <p class="nx-muted nx-mt-0">Corresponde a quien tiene hijos menores de 18 años, o hasta 24 si siguen estudios superiores. La planilla paga el 10 % de la remuneración mínima vital cada mes, sin importar cuántos hijos tenga.</p>
   <label class="nx-field">Hijos con derecho a asignación familiar
